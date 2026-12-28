@@ -1,5 +1,6 @@
 import { isAllowedPaymentMethod } from "../utils/allowed-payment-method";
 import { trustedMerchantReturnUrl, storeRedirectState, equalHex, type RedirectFailureStatus } from "../utils/redirect-state";
+import { storedPaymentLocale, webhookPaymentLocale } from "../utils/payment-locale";
 import { novalnetApiUrl, healthCheckNovalnet } from "../utils/novalnet-api";
 import savedPaymentService, { getGuaranteeCompany, isBusinessGuarantee, oneClickEnabled } from "./saved-payment.service";
 import {
@@ -447,6 +448,7 @@ export class NovalnetPaymentService extends AbstractPaymentService {
         const previous = (await customObjectService.get(container, key))?.value ?? {};
         await customObjectService.upsert(container, key, {
           ...previous,
+          lang: locale,
           tid,
           paymentMethod: paymentType,
           status,
@@ -1043,6 +1045,7 @@ export class NovalnetPaymentService extends AbstractPaymentService {
       {
         paymentId: ctPayment.id,
         pspReference,
+        lang,
         orderNo: parsedResponse?.transaction?.order_no ?? "",
         tid: parsedResponse?.transaction?.tid ?? "",
         paymentMethod: parsedResponse?.transaction?.payment_type ?? "",
@@ -1668,7 +1671,7 @@ private async getModificationFlags(paymentId: string, eventType: string, status?
       throw new Error("Invalid webhook payload");
     }
 
-    const webhook = webhookData[0];
+    let webhook = webhookData[0];
       
     await this.validateRequiredParameters(webhook);
       
@@ -1690,7 +1693,16 @@ private async getModificationFlags(paymentId: string, eventType: string, status?
       };
     }
 
-    await this.getOrderDetails(webhook);
+    const privateData = await this.getOrderDetails(webhook);
+    const originalLocale = await storedPaymentLocale(
+      webhook.custom?.["ctpayment-id"] ?? webhook.custom?.inputval1,
+      webhook.custom?.pspReference ?? webhook.custom?.inputval2,
+      privateData,
+    );
+    webhook = {
+      ...webhook,
+      custom: { ...webhook.custom, lang: originalLocale ?? webhookPaymentLocale(webhook.custom) },
+    };
 
     log.info("Order details resolved");
 
@@ -1828,8 +1840,14 @@ private async getModificationFlags(paymentId: string, eventType: string, status?
         if ((error as { statusCode?: number })?.statusCode === 404) return null;
         throw error;
       });
+    const lang = normalizeLocale(webhook.custom?.lang);
     if (existing?.value?.tid) {
       if (String(existing.value.tid) !== tid) throw new CheckoutPaymentError("Payment transaction verification failed");
+      if (existing.value.lang !== lang) {
+        await projectApiRoot.customObjects().post({
+          body: { container, key, version: existing.version, value: { ...existing.value, lang } },
+        }).execute();
+      }
       return;
     }
     await projectApiRoot.customObjects().post({
@@ -1841,6 +1859,7 @@ private async getModificationFlags(paymentId: string, eventType: string, status?
           ...existing?.value,
           paymentId,
           pspReference,
+          lang,
           tid,
           paymentMethod: webhook.transaction.payment_type,
           status: webhook.transaction.status,
@@ -2250,6 +2269,7 @@ private async getModificationFlags(paymentId: string, eventType: string, status?
     if (totalRefunded > previousRefunded) {
       await customObjectService.upsert(container, key, {
         ...(saved?.value ?? {}),
+        lang: locale,
         preCreditRefundedAmount: totalRefunded,
         preCreditRemainingAmount: remainingAmount,
       });
@@ -2452,6 +2472,7 @@ private async getModificationFlags(paymentId: string, eventType: string, status?
       `${paymentId}-${pspReference}`,
       {
         tid: parentTid,
+        lang: locale,
         paymentMethod:
           webhook.transaction?.payment_type,
         status:
@@ -2700,6 +2721,7 @@ private async getModificationFlags(paymentId: string, eventType: string, status?
       key,
       {
         ...(customObject?.value ?? {}),
+        lang: locale,
         creditedAmount,
         creditEvents,
         creditEventComments,
@@ -2836,6 +2858,7 @@ private async getModificationFlags(paymentId: string, eventType: string, status?
 	    key,
 	    {
 	      ...(customObject?.value ?? {}),
+	      lang: locale,
 	      status: "FAILURE",
 	      additionalInfo: {
 	        ...(customObject?.value?.additionalInfo ?? {}),
@@ -2994,8 +3017,9 @@ private async getModificationFlags(paymentId: string, eventType: string, status?
   }
   
   public async getOrderDetails(payload: any) {
-    const paymentIdValue = payload.custom.inputval1;
-    const pspReference = payload.custom.inputval2;
+    const paymentIdValue = payload.custom?.["ctpayment-id"] ?? payload.custom?.inputval1;
+    const pspReference = payload.custom?.pspReference ?? payload.custom?.inputval2;
+    if (!paymentIdValue || !pspReference) return {};
     const container = "nn-private-data";
     const key = `${paymentIdValue}-${pspReference}`;
     const obj = await customObjectService.get(container, key);
@@ -3129,9 +3153,9 @@ private async getModificationFlags(paymentId: string, eventType: string, status?
       randomUUID().toString();
 
     const transactionComments =
-      `Novalnet Transaction ID: N/A\n` +
-      `Payment Type: N/A\n` +
-      `Status: N/A`;
+      t(locale, "payment.transactionId", { tid: "N/A" }) + "\n" +
+      t(locale, "payment.paymentType", { type: "N/A" }) + "\n" +
+      "Status: N/A";
 
     await this.ctPaymentService.updatePayment({
       id: ctPayment.id,
