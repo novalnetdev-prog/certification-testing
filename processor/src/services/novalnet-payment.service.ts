@@ -2331,28 +2331,16 @@ private async getModificationFlags(paymentId: string, eventType: string, status?
       payment.transactions?.find(
         t =>
           t.type === "Charge" &&
-          t.state === "Success",
+          t.state === "Success" &&
+          (t.interactionId === pspReference ||
+            t.interactionId === `${pspReference}-Charge`),
       );
 
     if (!chargeTransaction) {
-      log.error("[REFUND] Charge validation failed", { paymentId });
+      log.error("[REFUND] Charge validation failed", { paymentId, pspReference });
       throw new Error(
         "Successful Charge transaction not found",
       );
-    }
-
-    const webhookPspReference = String(webhook.custom?.pspReference ?? "");
-    
-    const originalTransaction = payment.transactions.find(
-      (tx) =>
-        tx.interactionId === webhookPspReference &&
-        (tx.type === "Authorization" || tx.type === "Charge"),
-    );
-    
-    if (!originalTransaction) {
-      log.error("[REFUND] Original transaction not found", { paymentId });
-    
-      throw new Error("Original transaction not found");
     }
 
     const existingRefund =
@@ -2484,7 +2472,7 @@ private async getModificationFlags(paymentId: string, eventType: string, status?
 
     await this.syncPaymentToOrder(
       paymentId,
-      pspReference,
+      chargeTransaction.interactionId ?? pspReference,
     );
 
     log.info("[REFUND] COMPLETED", { paymentId });
