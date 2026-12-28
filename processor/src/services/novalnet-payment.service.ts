@@ -1727,7 +1727,7 @@ private async getModificationFlags(paymentId: string, eventType: string, status?
     switch (eventType) {
 
       case "PAYMENT":
-        transactionComments = await this.handlePayment(webhook);
+        transactionComments = await this.handlePayment(webhook, privateData);
         break;
 
       case "TRANSACTION_CAPTURE":
@@ -1773,6 +1773,11 @@ private async getModificationFlags(paymentId: string, eventType: string, status?
           eventType,
         };
     }
+
+  if (eventType === "PAYMENT" &&
+      ["Already synchronized", "Payment outcome already finalized"].includes(transactionComments ?? "")) {
+    return { success: true, skipped: true, eventType, message: transactionComments };
+  }
 
   if (
     transactionComments !== "Transaction not found" &&
@@ -1874,6 +1879,7 @@ private async getModificationFlags(paymentId: string, eventType: string, status?
 
   private async handlePayment(
     webhook: Record<string, any>,
+    privateData: Record<string, any>,
   ): Promise<string> {
 
     const paymentId =
@@ -1904,9 +1910,13 @@ private async getModificationFlags(paymentId: string, eventType: string, status?
 
     log.info("[PAYMENT] Payment fetched", { paymentId });
 
+    const matchingCharge = payment.transactions?.find((transaction: any) =>
+      transaction.type === "Charge" && transaction.state === "Success" &&
+      (transaction.interactionId === pspReference || transaction.interactionId === `${pspReference}-Charge`),
+    );
     const tx = [...(payment.transactions ?? [])]
       .reverse()
-      .find((t: any) => t.interactionId === pspReference);
+      .find((t: any) => t.interactionId === pspReference) ?? matchingCharge;
 
     if (!tx) {
       log.warn("[PAYMENT] Matching transaction not found", { paymentId, pspReference });
@@ -1923,17 +1933,95 @@ private async getModificationFlags(paymentId: string, eventType: string, status?
     const hasSuccessfulCharge = payment.transactions?.some(
       (transaction: any) => transaction.type === "Charge" && transaction.state === "Success",
     );
-    if ((novalnetStatus === "FAILURE" && (tx.state === "Success" || hasSuccessfulCharge)) ||
+    const cancellation = ["CANCELLED", "DEACTIVATED"].includes(novalnetStatus);
+    const matchingCancellation = payment.transactions?.some((transaction: any) =>
+      transaction.type === "CancelAuthorization" && transaction.state === "Success" &&
+      transaction.interactionId === `${pspReference}-CancelAuthorization`,
+    );
+    const modifiedAfterPayment = payment.transactions?.some((transaction: any) =>
+      ["Refund", "Chargeback"].includes(transaction.type) && transaction.state === "Success",
+    );
+    if (modifiedAfterPayment || (matchingCancellation && !cancellation) ||
+        (hasSuccessfulCharge && novalnetStatus !== "CONFIRMED") ||
+        (novalnetStatus === "FAILURE" && tx.state === "Success") ||
         (novalnetStatus === "PENDING" && ["Success", "Failure"].includes(tx.state))) {
+      log.info("[PAYMENT] Payment outcome already finalized", { paymentId, pspReference, novalnetStatus });
       return "Payment outcome already finalized";
     }
 
-    await savedPaymentService.saveResponse(paymentId, pspReference, webhook);
-
     const mapped = this.getTransactionStatus(novalnetStatus);
+    const positiveStatus = ["CONFIRMED", "ON_HOLD", "PENDING"].includes(novalnetStatus);
+    const currentInterfaceCode = String(payment.paymentStatus?.interfaceCode ?? "");
+    const newInterfaceCode = String(webhook.transaction?.status_code ?? "");
+    const currentComments = String(tx.custom?.fields?.transactionComments ?? "");
+    const locale = normalizeLocale(webhook.custom?.lang);
 
-    const lang = webhook.custom?.lang as SupportedLocale;
-    const locale: SupportedLocale = normalizeLocale(lang);
+    if (positiveStatus &&
+        (!/^\d+$/.test(tid) || String(webhook.transaction?.tid ?? "") !== tid ||
+          (privateData?.tid && String(privateData.tid) !== tid))) {
+      throw new CheckoutPaymentError("Payment transaction verification failed");
+    }
+
+    if (matchingCharge && novalnetStatus === "CONFIRMED" &&
+        !matchesPaymentAmount(webhook.transaction, matchingCharge.amount)) {
+      log.info("[PAYMENT] Existing settlement amount differs; leaving settled Payment unchanged", { paymentId, pspReference });
+      return "Payment outcome already finalized";
+    }
+
+    const alreadySynced =
+      (cancellation && matchingCancellation) ||
+      (currentInterfaceCode === newInterfaceCode && tx.state === mapped.state &&
+        (novalnetStatus === "CONFIRMED" ? Boolean(matchingCharge) :
+          mapped.state === "Failure" || tx.type === mapped.transactionType));
+
+    if (alreadySynced) {
+      let recovered = false;
+
+      if (positiveStatus && !privateData?.tid) {
+        await this.storePaymentWebhookReference(
+          paymentId, pspReference, webhook, currentComments || this.buildTransactionComments(webhook, locale),
+        );
+        recovered = true;
+      }
+
+      const actualType = String(webhook.transaction?.payment_type ?? "");
+      if (positiveStatus && !(actualType === "CREDITCARD" && novalnetStatus === "PENDING") &&
+          (oneClickEnabled(actualType) ||
+            (actualType === "DIRECT_DEBIT_SEPA" && oneClickEnabled("GUARANTEED_DIRECT_DEBIT_SEPA")))) {
+        const consent = await projectApiRoot.customObjects().withContainerAndKey({
+          container: "nn-token-consent", key: paymentId,
+        }).get().execute().then((response) => response.body.value)
+          .catch((error: unknown) => {
+            if ((error as { statusCode?: number })?.statusCode === 404) return null;
+            throw error;
+          });
+        if (consent?.pspReference === pspReference && !consent.savedId &&
+            (webhook.transaction?.payment_data?.token || consent.pending?.tid === tid)) {
+          await savedPaymentService.saveResponse(paymentId, pspReference, webhook);
+          recovered = true;
+        }
+      }
+
+      const order = await this.getOrderByPaymentId(paymentId);
+      const expectedOrderState = this.mapNovalnetOrderStates({ status: novalnetStatus, eventType: "PAYMENT" });
+      const allowMissingOrder = mapped.state === "Failure";
+      const paymentComment = paymentTransactionComments(payment.transactions ?? []);
+      if ((!order && !allowMissingOrder) ||
+          (order && paymentComment && String(order.custom?.fields?.paymentComments ?? "").trim() !== paymentComment)) {
+        await this.syncPaymentToOrder(paymentId, tx.interactionId ?? pspReference, allowMissingOrder);
+        recovered = true;
+      }
+      if (expectedOrderState && ((!order && !allowMissingOrder) ||
+          (order && order.paymentState !== expectedOrderState.paymentState))) {
+        recovered = true;
+      }
+
+      log.info(recovered ? "[PAYMENT] Recovering incomplete synchronization" : "[PAYMENT] Already synchronized",
+        { paymentId, pspReference, novalnetStatus });
+      return recovered ? "Payment synchronization recovered" : "Already synchronized";
+    }
+
+    await savedPaymentService.saveResponse(paymentId, pspReference, webhook);
     
     const transactionComments =
       this.buildTransactionComments(
@@ -1957,16 +2045,6 @@ private async getModificationFlags(paymentId: string, eventType: string, status?
           allowMissingOrder: true,
         });
       }
-      const cancellationInteractionId = `${pspReference}-CancelAuthorization`;
-      if (payment.transactions?.some(
-        (transaction: any) =>
-          transaction.type === "CancelAuthorization" &&
-          transaction.state === "Success" &&
-          transaction.interactionId === cancellationInteractionId,
-      )) {
-        return "Already synchronized";
-      }
-
       const cancellationComments = this.buildTransactionComments(
         { ...webhook, event: { ...webhook.event, type: "TRANSACTION_CANCEL" } },
         locale,
@@ -1989,46 +2067,16 @@ private async getModificationFlags(paymentId: string, eventType: string, status?
       return cancellationComments;
     }
 
-    const currentComments =
-      tx.custom?.fields?.transactionComments ?? "";
     const initialComments = novalnetStatus === "FAILURE" && currentComments &&
       !currentComments.includes("N/A")
-      ? String(currentComments).split("\n\n---\n")[0]
+      ? currentComments.split("\n\n---\n")[0]
       : transactionComments;
-
-    const currentInterfaceCode =
-      payment.paymentStatus?.interfaceCode ?? "";
-
-    const newInterfaceCode = String(
-      webhook.transaction?.status_code ?? "",
-    );
-
-    const alreadySynced =
-      tx.type === mapped.transactionType &&
-      tx.state === mapped.state &&
-      currentInterfaceCode === newInterfaceCode;
-
-    if (alreadySynced) {
-
-      log.info("[PAYMENT] Already synchronized", { paymentId, pspReference });
-
-      const { skipped } = await this.updatePaymentTransaction({
-        paymentId, pspReference, transactionComments: initialComments,
-        replaceInitialComments: true,
-        statusCode: newInterfaceCode, state: mapped.state, setCustomType: true,
-        preserveFinalState: true,
-      });
-      if (skipped) return "Payment outcome already finalized";
-
-      await this.syncPaymentToOrder(paymentId, pspReference, mapped.state === "Failure");
-
-      return "Already synchronized";
-    }
 
     const outcome = await this.processWebhookTransaction({
       webhook,
       transactionComments: initialComments,
       state: mapped.state,
+      skipSettlement: Boolean(matchingCharge) || tx.type === "Charge",
       allowMissingOrder: mapped.state === "Failure",
     });
     if (outcome === "Payment outcome already finalized") return outcome;
