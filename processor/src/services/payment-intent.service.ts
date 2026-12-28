@@ -19,6 +19,7 @@ import customObjectService from "./ct-custom-object.service";
 import { mapNovalnetOrderStates } from "./novalnet-order-state.service";
 import { reconcilePreCreditRefund } from "./pre-credit-refund";
 import { formatNovalnetAmount, paymentTransactionComments } from "../utils/novalnet-request";
+import { storedPaymentLocale } from "../utils/payment-locale";
 
 type Action = PaymentIntentRequestSchemaDTO["actions"][number];
 type Modification = "capture" | "cancel" | "refund";
@@ -135,7 +136,8 @@ async function findReference(payment: Payment, kind: Modification, action: Actio
   requireValue(privateObject?.value, "Private payment data not found.");
   const tid = String(privateObject.value.tid ?? "");
   requireValue(/^\d+$/.test(tid), "Novalnet TID missing.");
-  return { original, pspReference, tid, privateData: privateObject.value };
+  const locale = await storedPaymentLocale(payment.id, pspReference, privateObject.value);
+  return { original, pspReference, tid, privateData: locale ? { ...privateObject.value, lang: locale } : privateObject.value };
 }
 
 async function callNovalnet(endpoint: string, transaction: object, custom: { shop_invoked: string; lang: string },): Promise<NovalnetReply> {
@@ -185,14 +187,14 @@ function getOutcome(kind: Modification, reply: NovalnetReply): PaymentModificati
 
 function localeOf(payment: Payment, reference: Reference): SupportedLocale {
 
-  const locale = payment.custom?.fields?.lang ?? payment.custom?.fields?.language;
-  if (typeof locale === "string" && locale.trim()) {
-    return normalizeLocale(locale);
-  }
-
   const privateLocale = reference.privateData?.lang ?? reference.privateData?.language;
   if (typeof privateLocale === "string" && privateLocale.trim()) {
     return normalizeLocale(privateLocale);
+  }
+
+  const locale = payment.custom?.fields?.lang ?? payment.custom?.fields?.language;
+  if (typeof locale === "string" && locale.trim()) {
+    return normalizeLocale(locale);
   }
 
   const initialTransaction = payment.transactions?.find((tx) =>
