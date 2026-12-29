@@ -1,36 +1,32 @@
 # Novalnet Payment Connector for commercetools
 
-The <a href="https://www.novalnet.com/integration/novalnet-payment-connector-for-commercetools/"> **Novalnet Payment Connector** </a>  is a commercetools Connect application that integrates the Novalnet Payment Gateway with **commercetools Checkout**. It supports direct and redirect payment methods, authorization and payment flows, webhook processing, and automatic synchronization of Payments and Orders throughout the payment lifecycle.
+The [Novalnet Payment Connector](https://www.novalnet.com/integration/novalnet-payment-connector-for-commercetools/) is a commercetools Connect application that integrates the Novalnet Payment Gateway with **commercetools Checkout**. It supports direct and redirect payment methods, payment authorization and capture, webhook processing, and synchronization of Payments and Orders throughout the payment lifecycle.
 
-The connector is built using the **commercetools Connect Payment SDK** and follows commercetools Connect deployment standards.
+The connector is built using the commercetools Connect Payment SDK.
 
 ## Key features of commercetools Payment Connector integration
-- Easy configuration for all payment methods
-- One PCI DSS-certified payment platform for all payment services from checkout to collection
-- One platform for all relevant payment types and related services
-- Effortless configuration of risk management with fraud prevention
-- 60+ risk & payment fraud detection modules to prevent defaults in real time 
-- Clear overview of payment status from checkout to receivables
-- Multilevel claims management with integrated handover to collection and various export functions for the accounting
-- Comprehensive fraud prevention solution with more than 60 modules (Machine learning) 
-- Reporting & analytics dashboards with multiple export options
--  Direct and Redirect payment flows 
-- Credit Card 3D Secure support 
-- One-click shopping enabled for commonly used payment types 
-- On-hold transaction configuration for Credit Card, Direct Debit SEPA, Invoice , Guarantee Direct Debit Sepa ,Guarantee Invoice and PayPal 
-- Allows merchants to configure a minimum transaction amount required to initiate payment authorization.
-- Automatically validates whether a transaction meets the eligibility criteria for guaranteed payment processing.
-- Supports webhook notifications and processing for major payment-related events 
-- Enables deployment and integration of the payment connector through the commercetools Connect platform.
 
+- Easy configuration of payment methods through commercetools Merchant Center.
+- One PCI DSS-certified payment platform for payment services from checkout to collection.
+- A comprehensive range of payment methods and related services.
+- Configurable risk management and fraud prevention, including more than 60 risk and fraud detection modules.
+- Overview of payment status from checkout to receivables.
+- Integrated claims management, collection services, reporting and accounting exports.
+- Direct and redirect payment flows, including credit card 3D Secure authentication.
+- One-click shopping for supported payment methods.
+- Authorization and capture options for Credit/Debit Cards, Direct Debit SEPA, Invoice, guaranteed Direct Debit SEPA, guaranteed Invoice and PayPal.
+- Configurable minimum amount for payment authorization and eligibility checks for guaranteed payments.
+- Automatic processing of payment-related webhook notifications.
+- Integration with commercetools Complete Checkout and Payment Only storefronts, including B2C and B2B.
 
-For detailed documentation and other technical inquiries, please send us an email at <a href="mailto:sales@novalnet.de"> sales@novalnet.de </a>
+For detailed documentation or technical inquiries, contact [sales@novalnet.de](mailto:sales@novalnet.de).
 
 ## Integrated payment methods
+
 - Direct Debit SEPA
 - Direct Debit ACH
-- Credit/Debit Cards 
-- Invoice 
+- Credit/Debit Cards
+- Invoice
 - Prepayment
 - Invoice with payment guarantee
 - Direct Debit SEPA with payment guarantee
@@ -38,7 +34,7 @@ For detailed documentation and other technical inquiries, please send us an emai
 - Przelewy24
 - eps
 - PayPal
-- MB Way
+- MB WAY
 - PostFinance Card
 - PostFinance E-Finance
 - Bancontact
@@ -47,27 +43,31 @@ For detailed documentation and other technical inquiries, please send us an emai
 - Alipay
 - WeChat Pay
 - Trustly
-- Blik
+- BLIK
 - TWINT
-- Pix                      
-- Boleto                      
-- Bizum 
+- Pix
+- Boleto
+- Bizum
 - BANCOMAT Pay
-- Kakao Pay                    
-- Naver Pay                    
+- Kakao Pay
+- Naver Pay
+
+Payment method availability depends on your Novalnet merchant agreement, project configuration, currency and country.
 
 ## commercetools Payment Connector Installation
-Follow these steps to install the commercetools Payment Connector by Novalnet:
 
-1. Log in to your <a href="https://identity.commercetools.com/"> commercetools Merchant Center </a>
-2. Navigate to <a href="https://docs.commercetools.com/connect"> commercetools Connect </a> and install the Novalnet Connector.
-3. Configure Product Activation Key and Payment access key in the shop admin panel
-4. Enable & activate the preferred payment types in your shop admin panel
+1. Log in to your [commercetools Merchant Center](https://identity.commercetools.com/).
+2. Navigate to [commercetools Connect](https://docs.commercetools.com/connect) and install the Novalnet Payment Connector.
+3. Configure the commercetools API client and the Novalnet project credentials in the connector configuration.
+4. In the [Novalnet Admin Portal](https://admin.novalnet.de/), activate the required payment methods and add your HTTPS storefront domains to the project's allowed domains.
+5. In Merchant Center, navigate to **Checkout**, select your Checkout application and add and activate the preferred Novalnet payment integrations.
+6. Configure the payment return URL as described below.
 
+For detailed installation instructions, see the [Installation Guide](docs/novalnet-commercetools-installation.md).
 
 ## Project Structure
 
-```
+```text
 .
 ├── enabler/
 │   ├── src/
@@ -77,101 +77,127 @@ Follow these steps to install the commercetools Payment Connector by Novalnet:
 │   ├── src/
 │   ├── test/
 │   └── README.md
+├── docs/
 ├── connect.yaml
 ├── docker-compose.yaml
 └── README.md
 ```
+
 ## Connector configuration
 
-See [connect.yaml](connect.yaml) for the complete and authoritative deployment configuration. Supply all required commercetools endpoints for the region of your project; no regional endpoint is selected automatically.
+Configure the processor application in commercetools Connect. The [connect.yaml](connect.yaml) file contains the complete deployment configuration, including payment-specific settings.
 
-* **CTP_PROJECT_KEY** : The key identifying the commercetools Composable Commerce project.
-* **CTP_AUTH_URL** : The URL used to authenticate with the commercetools platform and generate the OAuth 2.0 access token required for API requests. Example: https://auth.europe-west1.gcp.commercetools.com.
-* **CTP_API_URL** : The base URL for accessing the commercetools Composable Commerce API. Example: https://api.europe-west1.gcp.commercetools.com.
-* **CTP_SESSION_URL** : The URL used to create sessions in the commercetools platform. The connector uses these sessions to exchange information between the enabler and processor. Example: https://session.europe-west1.gcp.commercetools.com.
-* **CTP_CHECKOUT_URL** : The URL for the commercetools Checkout API. Required for checkout-related operations. Example: https://checkout.europe-west1.gcp.commercetools.com.
-* **CTP_JWKS_URL** : The JSON Web Key Set (JWKS) URL used to retrieve public keys for validating JSON Web Tokens (JWTs). Example: https://mc-api.europe-west1.gcp.commercetools.com/.well-known/jwks.json.
-* **CTP_JWT_ISSUER**	Specifies the expected issuer in the JSON Web Token (JWT), which is required during JWT validation. Example: https://mc-api.europe-west1.gcp.commercetools.com.
-* **CTP_CLIENT_ID** : The client ID of your commercetools API client. It is used to authenticate the connector with the commercetools platform through the SDK. The required scopes include manage_payments, manage_orders, view_sessions, view_api_clients, manage_checkout_payment_intents, introspect_oauth_tokens, manage_types and view_types.
-* **CTP_CLIENT_SECRET** : The client secret associated with your commercetools API client. It is used along with the client ID to authenticate requests to the commercetools platform through the SDK.
-* **NOVALNET_PRODUCT_ACTIVATION_KEY** : A unique token used for merchant authentication and payment processing. Obtain it from the Novalnet Admin Portal under Projects > Select your project > API credentials > API Signature.
-* **NOVALNET_TARIFF_KEY** : Specifies the Tariff ID associated with the preferred tariff plan configured in the Novalnet Admin Portal for the project.
-* **NOVALNET_CLIENT_KEY** : A unique identifier linked to your Novalnet merchant account. It is used to authenticate client requests, render the secure payment form, and temporarily tokenize sensitive payment information.
-* **NOVALNET_PAYMENT_ACCESS_KEY** : A secret key used to encrypt data and protect against data manipulation and fraudulent requests. Obtain it from the Novalnet Admin Portal under Projects > Select your project > API credentials > Payment access key.
-* **NOVALNET_WEBHOOK_TEST_MODE** : Enables test mode for Novalnet webhook notifications. Set to 1 for test mode and 0 for live mode. Switch to live mode before making your shop live. Default: 0.
-* **MERCHANT_RETURN_URL** : Fallback payment return URL when no return URL is provided by the authenticated Checkout session. Configure an absolute HTTPS URL to the storefront checkout page to handle SDK payment recovery or retry. The connector never uses a browser-supplied path.
+### commercetools configuration
 
-* **NOVALNET_API_BASE_URL** : Novalnet API base URL including /v2 (default: https://payport.novalnet.de/v2).
-* **NOVALNET_WEBHOOK_HOST** : Novalnet webhook DNS hostname (default: pay-nn.de).
-* **NOVALNET_TRANSACTION_CUSTOM_TYPE_KEY** and **NOVALNET_ORDER_CUSTOM_TYPE_KEY** : Existing or new Custom Type keys (defaults: novalnet-custom-field and order-payment-comments). The deployment adds missing comment fields without replacing existing definitions.
-The processor uses an internal log level of `info` and a health check timeout of 5000 milliseconds, defined in `processor/src/config/config.ts`. Neither requires deployment configuration.
+Use the endpoints corresponding to your commercetools project region. The following URLs are examples for the Google Cloud Europe region.
 
-Run the full processor test suite with coverage: `cd processor && npm ci && npm run test:coverage`. The coverage gate measures all processor TypeScript source files (excluding TypeScript declaration files) and requires at least 75% line and statement coverage.
+| Configuration | Description |
+| --- | --- |
+| `CTP_PROJECT_KEY` | Key of your commercetools Composable Commerce project. |
+| `CTP_CLIENT_ID` | ID of the commercetools API client used by the connector. |
+| `CTP_CLIENT_SECRET` | Secret of the commercetools API client. |
+| `CTP_AUTH_URL` | OAuth authentication URL, e.g. `https://auth.europe-west1.gcp.commercetools.com`. |
+| `CTP_API_URL` | Composable Commerce API URL, e.g. `https://api.europe-west1.gcp.commercetools.com`. |
+| `CTP_SESSION_URL` | Session API URL, e.g. `https://session.europe-west1.gcp.commercetools.com`. |
+| `CTP_CHECKOUT_URL` | Checkout API URL (required), e.g. `https://checkout.europe-west1.gcp.commercetools.com`. |
+| `CTP_JWKS_URL` | JWT public key URL, e.g. `https://mc-api.europe-west1.gcp.commercetools.com/.well-known/jwks.json`. |
+| `CTP_JWT_ISSUER` | Expected JWT issuer, e.g. `https://mc-api.europe-west1.gcp.commercetools.com`. |
+| `MERCHANT_RETURN_URL` | Required fallback HTTPS URL of the storefront checkout page. See [Payment return URL](#payment-return-url). |
 
-The guaranteed payment minimum defaults to 999 cents (EUR 9.99). Checkout sessions must allow the selected payment method. Redirect destinations are taken from the authenticated session, falling back to MERCHANT_RETURN_URL. Failure returns update an Initial or Pending transaction only if the authenticated Novalnet transaction-details API confirms the failure for the original payment; otherwise the connector leaves the Payment unchanged and waits for a verified webhook.
+The API client must have the following project scopes: `manage_payments`, `manage_orders`, `manage_types`, `view_types`, `view_sessions`, `view_api_clients`, `manage_checkout_payment_intents` and `introspect_oauth_tokens`.
 
-### Configure and test payment returns
+### Novalnet configuration
 
-In Merchant Center, open **Checkout → Overview → your Checkout application → Application settings** and set **Payment return URL** to your actual storefront checkout page (for example, `https://shop.example.com/en/checkout`). Replace the example domain and path with the real checkout page. Configure the required `MERCHANT_RETURN_URL` in the processor as a fallback when the session has no return URL.
+Obtain the credentials from the [Novalnet Admin Portal](https://admin.novalnet.de/) under **Projects → Select your project → API credentials**.
 
-The processor returns to the same trusted storefront checkout URL for every redirect outcome, with the commercetools Payment ID as `paymentReference`. Failed returns include `paymentStatus=failed`; a provider-verified cancellation includes `paymentStatus=cancelled`. Verified failure and cancellation returns also carry `novalnetPaymentError` with the provider message (or a localized fallback). The enabler does not inject a notification overlay. The storefront may use the message as plain-text customer feedback after an SDK failure or cancellation event. Return parameters are display hints, not proof of payment status. Let Checkout handle native error presentation and avoid duplicate notifications; see the integration guide. The storefront must resume the original Checkout session with `paymentReference` and handle the `checkout_completed` message through the Checkout Browser SDK to navigate to its own localized thank-you page.
+| Configuration | Description |
+| --- | --- |
+| `NOVALNET_PRODUCT_ACTIVATION_KEY` | Product activation key (API Signature) used for merchant authentication and payment processing. |
+| `NOVALNET_TARIFF_KEY` | Tariff ID associated with the Novalnet project. |
+| `NOVALNET_CLIENT_KEY` | Client key used for client-side payment form integration and tokenization. |
+| `NOVALNET_PAYMENT_ACCESS_KEY` | Secret payment access key used for secure payment processing. |
+| `NOVALNET_WEBHOOK_TEST_MODE` | Enables manual testing of webhook notifications: `1` = test, `0` = live (default). Set to `0` before going live. |
 
-The processor uses the Checkout SDK payment amount and currency consistently for the commercetools Payment and the Novalnet request. When supplied by the authenticated session, the Checkout transaction item ID is associated with the Payment.
+Keep API client secrets and the Novalnet payment access key in the secured connector configuration.
 
-Redirect payments requiring shopper action (including card 3DS) remain in `Initial` until Novalnet verifies the outcome. `Pending` represents accepted payments still being processed asynchronously. The processor never creates Orders or redirects directly to a thank-you page. Its existing Order and Payment synchronization remains in place.
+### Additional configuration
 
-Configure the actual page where the storefront mounts the Checkout Browser SDK, not the homepage, the processor callback endpoints, or the final thank-you page. The storefront should supply the complete localized return URL through the authenticated Checkout session. The deployment fallback `MERCHANT_RETURN_URL` should be a trusted default checkout page. The connector does not rewrite the URL path or infer storefront locales.
+The following optional settings have defaults and normally do not require changes.
 
-For testing, enable test mode for a supported redirect method, complete a payment, and cancel or fail a subsequent payment. Verify that the storefront uses the same Checkout session, region, project, locale and returned `paymentReference`; Checkout verifies the Payment and emits its completion message for the storefront to navigate to its confirmation page. Failed or cancelled payments should return to checkout and allow a retry. See [Checkout Browser SDK: Return URL](https://docs.commercetools.com/checkout/browser-sdk#return-url).
+| Configuration | Description | Default |
+| --- | --- | --- |
+| `LOGGER_LEVEL` | Processor logging level. | `info` |
+| `HEALTH_CHECK_TIMEOUT` | Health check timeout in milliseconds. | `5000` |
+| `NOVALNET_API_BASE_URL` | Novalnet HTTPS API base URL, including `/v2`. | `https://payport.novalnet.de/v2` |
+| `NOVALNET_WEBHOOK_HOST` | Novalnet webhook source hostname used for incoming notification validation. | `pay-nn.de` |
+| `NOVALNET_TRANSACTION_CUSTOM_TYPE_KEY` | Custom Type key for payment transaction comments. | `novalnet-custom-field` |
+| `NOVALNET_ORDER_CUSTOM_TYPE_KEY` | Custom Type key for order payment comments. | `order-payment-comments` |
+
+For payment-specific settings such as test mode, payment action, due dates, payment guarantee and one-click shopping, see the [Processor README](processor/README.md) and the [Installation Guide](docs/novalnet-commercetools-installation.md).
+
+## Payment return URL
+
+For redirect payments, including credit card payments requiring 3D Secure authentication:
+
+1. In Merchant Center, open **Checkout → Overview**, select your Checkout application and go to **Application settings**.
+2. Set **Payment return URL** to the HTTPS storefront page that loads commercetools Checkout (for example, `https://shop.example.com/en/checkout`).
+3. Set `MERCHANT_RETURN_URL` in the processor configuration to a suitable storefront checkout URL. This is used when the Checkout session does not provide a return URL.
+
+Use the appropriate storefront address and locale for each Checkout application. Do not configure the order confirmation page or a processor callback endpoint as the payment return URL.
+
+Storefront integrations must resume Checkout with the returned `paymentReference` and the original Checkout session. The storefront should handle successful completion, payment failure and cancellation through the Checkout Browser SDK.
+
+For Complete Checkout and Payment Only integration instructions, refer to the [Redirect Payment Integration Guide](docs/redirect-payment-integration.md).
+
+## Testing and going live
+
+Use the payment method's test mode setting (for example, `NOVALNET_PAYPAL_TEST_MODE=1`) to place test transactions before accepting live payments. After testing, set the applicable payment method test mode settings and `NOVALNET_WEBHOOK_TEST_MODE` to `0` and redeploy the processor configuration.
+
+See the [Installation Guide](docs/novalnet-commercetools-installation.md) for detailed instructions.
 
 ## Connector
 
 ### Enabler
 
-The **Enabler** provides the frontend integration between commercetools Checkout and Novalnet's secure payment components.
+The [Enabler](enabler/README.md) provides the frontend integration between commercetools Checkout and Novalnet's payment components.
 
-Responsibilities include:
-
-* Loading Novalnet payment libraries.
-* Rendering secure payment forms.
-* Initializing payment methods.
-* Collecting payment data securely.
-* Communicating with the Processor.
+- Loads Novalnet payment libraries and renders payment forms.
+- Initializes supported payment methods.
+- Collects and tokenizes payment information where applicable.
+- Communicates with the Processor.
 
 ### Processor
 
-The **Processor** is the backend middleware responsible for:
+The [Processor](processor/README.md) provides the backend integration.
 
-* Creating payments.
-* Calling Novalnet APIs.
-* Processing redirect callbacks.
-* Handling webhooks.
-* Updating commercetools Payments.
+- Creates and processes payments using the Novalnet API.
+- Handles redirect payment responses and webhook notifications.
+- Supports payment modifications and synchronizes commercetools Payments and Orders.
 
 ## Payment Flow
-
-### Connector overview
 
 ```mermaid
 flowchart TD
     shopper["Shopper"] --> checkout["commercetools Checkout"]
-    checkout --> enabler["Novalnet enabler assets"]
-    enabler --> processor["Novalnet processor"]
+    checkout --> enabler["Novalnet Enabler"]
+    enabler --> processor["Novalnet Processor"]
     processor --> gateway["Novalnet API"]
-    processor --> commerce["commercetools Payments"]
+    gateway -->|Return and webhook events| processor
+    processor --> payments["commercetools Payments"]
     checkout --> orders["commercetools Orders"]
-    gateway --> callback["Return and webhook events"]
-    callback --> processor
     processor --> orders
 ```
-Refer to **connect.yaml** for the complete configuration list.
 
-## Documentation  
-Find more about commercetools Payment Connector in: 
-[https://www.novalnet.de/site_pdf/commercetools-novalnet-payments-connector_Installation_guide.pdf](https://www.novalnet.de/site_pdf/commercetools-novalnet-payments-connector_Installation_guide.pdf)<br>
+## Documentation
+
+- [Novalnet Payment Connector Installation Guide (PDF)](https://www.novalnet.de/site_pdf/commercetools-novalnet-payments-connector_Installation_guide.pdf)
+- [Installation and configuration guide](docs/novalnet-commercetools-installation.md)
+- [Redirect payment storefront integration](docs/redirect-payment-integration.md)
+- [commercetools Checkout Browser SDK](https://docs.commercetools.com/checkout/browser-sdk)
 
 ## Support
-For more information about the integration, please get in touch with us at sales@novalnet.de or +49 89 9230683-20 or by contacting us <a href="https://www.novalnet.de/kontakt/sales"> here.</a>
+
+For more information about the integration, please contact [sales@novalnet.de](mailto:sales@novalnet.de), call +49 89 9230683-20 or visit our [contact page](https://www.novalnet.de/kontakt/sales).
 
 Novalnet AG<br>
 Zahlungsinstitut (ZAG)<br>
@@ -180,14 +206,8 @@ D-85748 Garching<br>
 Deutschland<br>
 E-mail: sales@novalnet.de<br>
 Tel: +49 89 9230683-20<br>
-Web: www.novalnet.de
+Web: [www.novalnet.de](https://www.novalnet.de/)
 
-## Licenses
-
-As a European Payment institution, Novalnet holds all necessary payment licenses to accept and process payments worldwide. We also comply with European data protection regulations to guarantee advanced data protection worldwide.
+## License
 
 The connector source code is licensed under the [MIT License](LICENSE).
-
-## Redirect payment storefront integration
-
-See [Redirect payment integration](docs/redirect-payment-integration.md) for merchant return URLs, Checkout SDK recovery and storefront QA.
