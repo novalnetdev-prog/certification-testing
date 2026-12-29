@@ -1,174 +1,122 @@
 # Novalnet Payment Integration Processor
 
-This module provides a backend service based on [commercetools Connect](https://docs.commercetools.com/connect) that processes payment operations initiated from commercetools Checkout and communicates with the Novalnet Payment Gateway.
-
-The processor is responsible for creating payments, handling direct and redirect payment flows, processing webhooks, synchronizing commercetools Payments and Orders, and maintaining transaction history throughout the payment lifecycle.
+The Processor is a backend service based on [commercetools Connect](https://docs.commercetools.com/connect) that processes payment operations initiated through commercetools Checkout and communicates with the Novalnet Payment Gateway.
 
 ## Features
 
-- Direct payment processing
-- Redirect payment processing
-- Authorization and Payment modes
-- Configurable minimum amount for authorization
-- Guaranteed payment validation
-- Webhook handling
-- Localized transaction comments (English and German)
-
-
----
+- Direct and redirect payment processing, including credit card 3D Secure.
+- Payment authorization, capture, cancellation and refund operations.
+- Configurable minimum amount for payment authorization.
+- Guaranteed payment eligibility checks.
+- Webhook processing and synchronization of commercetools Payments and Orders.
+- Localized transaction and order payment comments in English and German.
+- Saved payment management for supported payment methods.
 
 ## Running the Application
 
-Configuration is loaded from:
+The Processor is deployed as a service application through commercetools Connect. Configure the environment variables defined in [connect.yaml](../connect.yaml) during installation. For local development, use the Node.js version specified in [package.json](package.json).
 
-```
-processor/src/config/config.ts
-```
+### commercetools API client permissions
 
-using environment variables supplied through:
-
-- `connect.yaml`
-- commercetools Connect deployment configuration
-
-The commercetools API Client must include the following scopes.
+Configure the API client with the following project scopes:
 
 - `manage_payments`
 - `manage_orders`
 - `manage_types`
 - `view_types`
-- `manage_checkout_payment_intents`
 - `view_sessions`
+- `view_api_clients`
+- `manage_checkout_payment_intents`
 - `introspect_oauth_tokens`
-
----
 
 ## Authentication
 
-The processor supports multiple authentication mechanisms.
+The Processor uses commercetools authentication for its API integration:
 
-- `oauth2`
-- `session`
-- `jwt`
+- **OAuth 2.0:** Authenticates the connector with commercetools using the configured API client credentials.
+- **Session:** Uses the active commercetools Checkout session for payment operations between the Enabler and Processor.
+- **JWT:** Authenticates applicable commercetools management operations.
 
-### OAuth2
+API credentials and access keys must be kept in the secured server-side configuration.
 
-The connector authenticates with commercetools using OAuth2 credentials configured through Connect.
+## Configuration
 
-For details refer to the commercetools OAuth documentation.
+### commercetools configuration
 
-### Session
-
-The connector relies on commercetools Session Service to exchange information between the Enabler and Processor.
-
-Example:
-
-```http
-POST https://session.<region>.commercetools.com/<project-key>/sessions
-Authorization: Bearer <token>
-
-{
-  "cart": {
-    "cartRef": {
-      "id": "<cart-id>"
-    }
-  },
-  "metadata": {
-    "allowedPaymentMethods": [
-      "CREDITCARD",
-      "PAYPAL",
-      "DIRECT_DEBIT_SEPA"
-    ]
-  }
-}
-```
-
-The returned Session ID must be supplied as:
-
-```
-x-session-id
-```
-
-### JWT
-
-For local development:
-
-```bash
-docker compose up -d
-```
-
-Obtain a JWT:
-
-```bash
-curl http://localhost:9000/jwt/token
-```
-
-Use:
-
-```
-Authorization: Bearer <token>
-```
-
----
-
-# Configuration
-
-The processor is configured through `connect.yaml`.
-
-## commercetools Configuration
+Configure the endpoints for the region of your commercetools project. See the [main README](../README.md#commercetools-configuration) for regional URL examples.
 
 | Variable | Description |
-|-----------|-------------|
-| `CTP_PROJECT_KEY` | commercetools Project Key |
-| `CTP_CLIENT_ID` | API Client ID |
-| `CTP_CLIENT_SECRET` | API Client Secret |
-| `CTP_AUTH_URL` | Authentication endpoint |
-| `CTP_API_URL` | API endpoint |
-| `CTP_CHECKOUT_URL` | Checkout API endpoint for the project region (required) |
-| `CTP_SESSION_URL` | Session service |
-| `CTP_JWKS_URL` | JWT key endpoint |
-| `CTP_JWT_ISSUER` | JWT issuer |
+| --- | --- |
+| `CTP_PROJECT_KEY` | commercetools project key. |
+| `CTP_CLIENT_ID` | API client ID. |
+| `CTP_CLIENT_SECRET` | API client secret. |
+| `CTP_AUTH_URL` | OAuth authentication URL. |
+| `CTP_API_URL` | Composable Commerce API URL. |
+| `CTP_SESSION_URL` | Session API URL. |
+| `CTP_CHECKOUT_URL` | Required Checkout API URL. |
+| `CTP_JWKS_URL` | JWT public key URL. |
+| `CTP_JWT_ISSUER` | Expected JWT issuer. |
+| `MERCHANT_RETURN_URL` | Required fallback storefront checkout URL. Use an absolute HTTPS URL that loads Checkout. |
 
-## Novalnet Credentials
+### Novalnet credentials
+
+Obtain the credentials from the [Novalnet Admin Portal](https://admin.novalnet.de/) for your project.
 
 | Variable | Description |
-|-----------|-------------|
-| `NOVALNET_PRODUCT_ACTIVATION_KEY` | Merchant Signature |
-| `NOVALNET_PAYMENT_ACCESS_KEY` | Access Key |
-| `NOVALNET_TARIFF_KEY` | Tariff ID |
-| `NOVALNET_CLIENT_KEY` | Client Key |
-| `NOVALNET_WEBHOOK_TEST_MODE` | Webhook Test Mode |
-| `NOVALNET_API_BASE_URL` | HTTPS API base URL including /v2 (defaults to https://payport.novalnet.de/v2) |
-| `NOVALNET_WEBHOOK_HOST` | Webhook source DNS hostname (defaults to pay-nn.de) |
-| `NOVALNET_TRANSACTION_CUSTOM_TYPE_KEY` | Transaction comment Type key |
-| `NOVALNET_ORDER_CUSTOM_TYPE_KEY` | Order comment Type key |
-| `MERCHANT_RETURN_URL` | Trusted fallback storefront checkout URL (where the Checkout Browser SDK is mounted) |
+| --- | --- |
+| `NOVALNET_PRODUCT_ACTIVATION_KEY` | Product activation key (API Signature). |
+| `NOVALNET_PAYMENT_ACCESS_KEY` | Payment access key. |
+| `NOVALNET_TARIFF_KEY` | Tariff ID. |
+| `NOVALNET_CLIENT_KEY` | Client key for the frontend payment integration. |
+| `NOVALNET_WEBHOOK_TEST_MODE` | Manual webhook test mode: `1` = test, `0` = live (default). |
 
-The processor uses an internal log level of `info` and a health check timeout of 5000 milliseconds, defined in `src/config/config.ts`.
+### Additional configuration
 
-## Payment Method Configuration
+| Variable | Description | Default |
+| --- | --- | --- |
+| `LOGGER_LEVEL` | Logging level for the Processor. | `info` |
+| `HEALTH_CHECK_TIMEOUT` | Health check timeout in milliseconds. | `5000` |
+| `NOVALNET_API_BASE_URL` | HTTPS base URL for the Novalnet API, including `/v2`. | `https://payport.novalnet.de/v2` |
+| `NOVALNET_WEBHOOK_HOST` | Novalnet webhook source hostname. | `pay-nn.de` |
+| `NOVALNET_TRANSACTION_CUSTOM_TYPE_KEY` | Custom Type key for payment transaction comments. | `novalnet-custom-field` |
+| `NOVALNET_ORDER_CUSTOM_TYPE_KEY` | Custom Type key for order payment comments. | `order-payment-comments` |
 
-Every payment method supports its own configuration.
+These settings are optional. Retain the defaults unless your deployment requires a different configuration.
 
-| Variable | Purpose |
-|-----------|----------|
-| `*_TEST_MODE` | Enable Test Mode |
-| `*_PAYMENT_ACTION` | Payment or Authorization |
-| `*_PAYMENT_ACTION_MINIMUM_AMOUNT` | Minimum Authorization Amount |
-| `*_DUE_DATE` | Due date for Invoice/SEPA |
-| `*_FORCE_NON_GUARANTEED_PAYMENT` | Guaranteed payment fallback |
-| `NOVALNET_CREDITCARD_ENFORCE_3D_SECURE_PAYMENT_OUTSIDE_EU` | Force 3D Secure |
-| `NOVALNET_CREDITCARD_DISPLAY_INLINE_CREDITCARD_FORM` | Inline Card Form |
+### Payment method configuration
 
-Example:
+The following options are available for applicable payment methods. Refer to [connect.yaml](../connect.yaml) for the exact configuration names, supported methods and defaults.
 
-```
+| Variable or suffix | Purpose |
+| --- | --- |
+| `*_TEST_MODE` | Enable test mode (`1`) or live mode (`0`). |
+| `*_PAYMENT_ACTION` | Immediate payment (`payment`) or authorization for later capture (`authorize`). |
+| `*_PAYMENT_ACTION_MINIMUM_AMOUNT` | Minimum amount for authorization, expressed in the smallest currency unit. |
+| `*_DUE_DATE` | Number of days applicable to the payment method's due date. |
+| `*_FORCE_NON_GUARANTEED_PAYMENT` | Allow non-guaranteed payment when guarantee requirements are not met. |
+| `*_MINIMUM_ORDER_AMOUNT` | Minimum order amount for guaranteed payments, expressed in cents. |
+| `*_ALLOW_B2B_CUSTOMERS` | Allow eligible business customers to use guaranteed payments. |
+| `*_ONE_CLICK_SHOPPING` | Allow customers to save and reuse payment details for supported methods. |
+| `NOVALNET_CREDITCARD_ENFORCE_3D_SECURE_PAYMENT_OUTSIDE_EU` | Enforce 3D Secure for cards issued outside the EU. |
+| `NOVALNET_CREDITCARD_DISPLAY_INLINE_CREDITCARD_FORM` | Enable the inline credit card form layout. |
+
+For example, to configure authorization for Direct Debit SEPA:
+
+```text
 NOVALNET_SEPA_PAYMENT_ACTION=authorize
 NOVALNET_SEPA_PAYMENT_ACTION_MINIMUM_AMOUNT=10000
 ```
 
----
+This example uses an amount of 100.00 for a currency with two decimal places.
 
-### Processor runtime configuration
+## Payment returns and webhook notifications
 
-- `LOGGER_LEVEL`: optional log level (default `info`).
-- `HEALTH_CHECK_TIMEOUT`: optional positive timeout in milliseconds (default `5000`).
+Set the Checkout application's Payment return URL to the storefront checkout page and configure `MERCHANT_RETURN_URL` as the fallback. See the [Redirect Payment Integration Guide](../docs/redirect-payment-integration.md) for storefront integration requirements.
+
+Use `NOVALNET_WEBHOOK_TEST_MODE=1` only for manual webhook testing. Set it to `0` before going live.
+
+## Documentation
+
+- [Connector installation and configuration](../docs/novalnet-commercetools-installation.md)
+- [Redirect payment integration](../docs/redirect-payment-integration.md)
+- [Novalnet Payment Connector overview](../README.md)
